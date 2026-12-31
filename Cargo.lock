@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "fe2o3-crust"
-version = "0.1.78"
+version = "0.1.86"
 dependencies = [
  "crossterm",
  "libc",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "vault"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "aes",
  "argon2",

@@ -5,10 +5,10 @@
 //! lives in memory only while the store is unlocked.
 //!
 //! gaze fills web logins from it, the `vault` program shows and edits
-//! all of it, and the phone shares the file through Syncthing. So a
+//! all of it, and the phone shares the file through ferry. So a
 //! change reads the file again first when it changed on disk, and lands
 //! on top of it. Two machines that both changed it while apart leave a
-//! Syncthing conflict file; the next unlock takes the newer of each
+//! conflict file; the next unlock takes the newer of each
 //! entry from it.
 
 use argon2::Argon2;
@@ -215,7 +215,7 @@ impl Store {
     }
 
     /// Where the suite keeps the file: beside gaze's other synced files,
-    /// in the folder Syncthing already shares with the phone.
+    /// in the folder ferry already shares with the phone.
     pub fn default_path() -> PathBuf {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         home.join(".gaze/sync/passwords")
@@ -249,15 +249,18 @@ impl Store {
         std::fs::metadata(&self.path).and_then(|m| m.modified()).ok()
     }
 
-    /// Syncthing keeps the losing file when two machines both changed it:
+    /// ferry keeps the losing file when two machines both changed it:
+    /// `passwords (conflict, phone, 2026-12-30 1510)`; Syncthing named it
     /// `passwords.sync-conflict-<date>-<time>-<id>`. Take what it has that
     /// this one lacks, and remove it. A file this key does not open stays.
     fn take_conflicts(&mut self) {
         let (Some(key), Some(dir), Some(name)) = (self.key, self.path.parent(), self.path.file_name()) else { return };
-        let prefix = format!("{}.sync-conflict-", name.to_string_lossy());
+        let name = name.to_string_lossy();
+        let prefixes = [format!("{name} (conflict, "), format!("{name}.sync-conflict-")];
         let Ok(files) = std::fs::read_dir(dir) else { return };
         for f in files.flatten() {
-            if !f.file_name().to_string_lossy().starts_with(&prefix) { continue; }
+            let file = f.file_name();
+            if !prefixes.iter().any(|p| file.to_string_lossy().starts_with(p.as_str())) { continue; }
             let Some(theirs) = std::fs::read(f.path()).ok().and_then(|raw| open(&raw, &key)) else { continue };
             let before = self.logins.clone();
             merge(&mut self.logins, theirs);
@@ -770,7 +773,12 @@ mod tests {
 
     #[test]
     fn a_conflict_file_gives_its_newer_entries_and_goes() {
-        let mut s = fresh("conflict");
+        a_conflict_merges("ferry", "passwords (conflict, phone, 2026-12-30 1510)");
+        a_conflict_merges("syncthing", "passwords.sync-conflict-20261111-101500-ABCDEFG");
+    }
+
+    fn a_conflict_merges(test: &str, conflict: &str) {
+        let mut s = fresh(test);
         s.unlock("m").unwrap();
         s.add(other("door", "Work", "mine")).unwrap();
         s.add(other("safe", "Home", "kept")).unwrap();
@@ -781,7 +789,7 @@ mod tests {
         theirs[1].password = "older".into();
         theirs[1].changed -= 100;
         theirs.push(Login { changed: 5, ..other("card", "Home", "1234") });
-        let lost = s.path.with_file_name("passwords.sync-conflict-20261111-101500-ABCDEFG");
+        let lost = s.path.with_file_name(conflict);
         std::fs::write(&lost, seal(&theirs, &s.key.unwrap(), &s.salt).unwrap()).unwrap();
         s.lock();
         assert_eq!(s.unlock("m").unwrap(), 3);

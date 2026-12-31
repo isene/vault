@@ -95,9 +95,9 @@ Started by hand in a terminal, `Ctrl+Enter` copies and quits, and the paste is y
 - The list is sealed with ChaCha20-Poly1305, under a fresh nonce at every save.
 - Nothing is written in the clear, and vault talks to no network.
 
-Share the folder `~/.gaze/sync` with your phone through [Syncthing](https://syncthing.net), which encrypts the connection. The file is sealed before it leaves, so the connection carries nothing readable either way.
+Share the folder `~/.gaze/sync` with your phone through [ferry](https://github.com/isene/ferry), which seals each file on the device. The file is sealed before it leaves, so the connection carries nothing readable either way.
 
-If both sides change the file at the same moment, Syncthing keeps both copies. vault and gaze merge them at the next start: for each entry, the copy changed last wins.
+If both sides change the file at the same moment, ferry keeps both copies. vault and gaze merge them at the next start: for each entry, the copy changed last wins.
 
 ## Install
 
